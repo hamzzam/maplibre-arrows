@@ -45,11 +45,17 @@
 
 		<pre><script style="display: block;">const map = new maplibregl.Map({
 	container: "map",
-	style: "https://tiles.datenhub.net/assets/styles/colorful/style.json",
+	style: "https://demotiles.maplibre.org/style.json",
 	center: [-96, 35],
 	zoom: 3.3,
 	attributionControl: false
 });
+
+const logCamera = () =>
+	console.log({ zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() });
+map.on("zoom", logCamera);
+map.on("pitch", logCamera);
+map.on("rotate", logCamera);
 
 const red = "#bf3a1a";
 const blue = "#3062a3";

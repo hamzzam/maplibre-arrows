@@ -1,5 +1,48 @@
 import type { LngLatLike } from "maplibre-gl";
 
+const EARTH_RADIUS = 6371008.8;
+const WORLD_CIRCUMFERENCE = 40075016.686;
+const TILE_SIZE = 512;
+
+const toRadians = (deg: number) => (deg * Math.PI) / 180;
+const toDegrees = (rad: number) => (rad * 180) / Math.PI;
+
+const toLngLat = (p: LngLatLike): [number, number] => (Array.isArray(p) ? [p[0], p[1]] : [p.lng, p.lat]);
+
+/**
+ * Meters per screen pixel at a latitude and zoom (Web Mercator).
+ */
+const metersPerPixel = (lat: number, zoom: number) =>
+	(Math.cos(toRadians(lat)) * WORLD_CIRCUMFERENCE) / (TILE_SIZE * 2 ** zoom);
+
+/**
+ * Initial bearing from one lng/lat to another, in degrees clockwise from north.
+ */
+const bearing = (from: LngLatLike, to: LngLatLike) => {
+	const [lng1, lat1] = toLngLat(from).map(toRadians);
+	const [lng2, lat2] = toLngLat(to).map(toRadians);
+	const dLng = lng2 - lng1;
+	const y = Math.sin(dLng) * Math.cos(lat2);
+	const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLng);
+	return (toDegrees(Math.atan2(y, x)) + 360) % 360;
+};
+
+/**
+ * Destination point given distance in meters and bearing in degrees.
+ */
+const destination = (lngLat: LngLatLike, distanceMeters: number, bearingDeg: number): [number, number] => {
+	const [lng1, lat1] = toLngLat(lngLat).map(toRadians);
+	const brng = toRadians(bearingDeg);
+	const angDist = distanceMeters / EARTH_RADIUS;
+
+	const lat2 = Math.asin(Math.sin(lat1) * Math.cos(angDist) + Math.cos(lat1) * Math.sin(angDist) * Math.cos(brng));
+	const lng2 =
+		lng1 +
+		Math.atan2(Math.sin(brng) * Math.sin(angDist) * Math.cos(lat1), Math.cos(angDist) - Math.sin(lat1) * Math.sin(lat2));
+
+	return [toDegrees(lng2), toDegrees(lat2)];
+};
+
 /**
  * Returns the euclidian distance between two points
  */
@@ -78,4 +121,13 @@ const quadraticToPoints = (points: LngLatLike[], n = 48) => {
 	return res;
 };
 
-export { quadraticToPoints, distance, getSortedIndex, interpolatePolyline };
+export {
+	quadraticToPoints,
+	distance,
+	getSortedIndex,
+	interpolatePolyline,
+	bearing,
+	destination,
+	metersPerPixel,
+	toLngLat
+};

@@ -1,8 +1,12 @@
-import { type Map, type PointLike } from "maplibre-gl";
+import { type Map } from "maplibre-gl";
 import { type JsonArrow } from "./types.ts";
+import { bearing, destination, metersPerPixel, toLngLat } from "./utils.ts";
 
 const makeGeoJSON = (ars: JsonArrow[] = [], map: Map) => {
 	if (!map) return { type: "FeatureCollection", features: [] } as GeoJSON.GeoJSON;
+
+	const zoom = map.getZoom();
+	const mppAt = (lat: number) => metersPerPixel(lat, zoom);
 
 	const tails = ars.map((arrow, i) => {
 		return {
@@ -13,19 +17,18 @@ const makeGeoJSON = (ars: JsonArrow[] = [], map: Map) => {
 	});
 
 	const heads = ars.map((arrow, i) => {
-		const a = Object.values(map.project(arrow.points[arrow.points.length - 1])) as PointLike;
-		const b = Object.values(map.project(arrow.points[arrow.points.length - 2])) as PointLike;
-
-		const ab = [b[0] - a[0], b[1] - a[1]];
-		const d = Math.sqrt(ab[0] * ab[0] + ab[1] * ab[1]);
-		const t = [-ab[1] / d, ab[0] / d];
-		const s = [arrow.width * arrow.headScale[0], arrow.width * arrow.headScale[1]];
+		const tip = toLngLat(arrow.points[arrow.points.length - 1]);
+		const prev = toLngLat(arrow.points[arrow.points.length - 2]);
+		const dir = bearing(prev, tip);
+		const mpp = mppAt(tip[1]);
+		const halfWidth = (arrow.width * arrow.headScale[0] * mpp) / 2;
+		const length = arrow.width * arrow.headScale[1] * mpp;
 
 		const coordinates = [
-			map.unproject(a).toArray(),
-			map.unproject([a[0] + t[0] * s[0], a[1] + t[1] * s[0]]).toArray(),
-			map.unproject([a[0] - (ab[0] / d) * s[0], a[1] - (ab[1] / d) * s[1]]).toArray(),
-			map.unproject([a[0] - t[0] * s[0], a[1] - t[1] * s[0]]).toArray()
+			tip,
+			destination(tip, halfWidth, dir + 90),
+			destination(tip, length, dir),
+			destination(tip, halfWidth, dir - 90)
 		];
 
 		return {
